@@ -34,7 +34,7 @@ lists the supported agents and other options.
 
 | Skill | Purpose |
 | --- | --- |
-| `new-branch` | Create and push consistently named task branches across one or more repositories. |
+| `new-branch` | Create and push consistently named task branches or worktrees across one or more repositories. |
 | `zynk-workflow-basics` | Design Zynk workflows, control flow, variables, schedules, mappings, and error handling. |
 | `zynk-file-database-connectors` | Work with Zynk file formats, transformations, file operations, and database connectors. |
 | `zynk-web-connectors` | Use Zynk HTTP, email, file-transfer, S3, PGP, and related network connectors. |

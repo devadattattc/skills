@@ -1,53 +1,57 @@
 ---
 name: new-branch
-description: Creates and pushes a fresh git branch for a new task, named <base>-<user>-<task-slug>-<YY-MM-DD>, across one or several repos or submodules. Use when the user wants to start a new task, ticket or feature on a new branch, or asks to create a branch from prod, uat or another base.
+description: Create and push a task branch or worktree in one or many repos/submodules. Use when starting a new task, ticket or feature, or branching from prod, uat etc.
 ---
 
 # New branch
 
-Example: "start a task on recruitment ticket status changes" from `prod` gives
-`prod-devd-ticket-recrt-status-chgs-26-12-05`, created from `origin/prod`.
+Name: `<base>-<user>-<slug>-<YY-MM-DD>`, e.g. `prod-devd-ticket-recrt-status-chgs-26-12-05`.
 
-All git work goes through the script. `<skill>` is the folder holding this file.
-Run it from inside the project: `node <skill>/scripts/new-branch.mjs <command>`
+All git work goes through the script (`<skill>` = this folder), run inside the project:
+`node <skill>/scripts/new-branch.mjs <command>`
 
-## Parameters
+## Settings
 
-| Parameter   | Rule |
-|-------------|------|
-| base        | Always ask if the user did not state it. Never assume `prod`. |
-| description | Ask if missing. |
-| user        | Optional. Defaults to the saved tag (`set-user <tag>` saves it). If none is saved, ask once and save it. |
-| date        | Optional. `YY-MM-DD`, defaults to today. |
-| repos       | Optional. If not given, infer them (step 2). |
+Run `config` first. It shows each value and its source.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| user | none | name abbreviation; offer `suggestedUsers` |
+| base | prod | branch to start from |
+| mode | branch | `branch` switches the checkout; `worktree` leaves it and creates a sibling folder |
+| remote | origin | |
+| worktreeDir | `../<root>-worktrees` | |
+| confirm | always | `never` skips the confirm step |
+
+If `setupNeeded`, show all values at once, ask what to change and where to save, then:
+`config --scope user|project key=value ...`
+Suggest `user` scope for user and confirm, `project` for the rest. Project overrides user. Save every value shown (omit an unchanged worktreeDir) so setup is not repeated.
+
+A value given in a request (`--base`, `--mode`, ...) applies to that run only; save it only if asked.
 
 ## Workflow
 
-1. **List repos**: `repos --base <base>`.
-2. **Infer repos** when the user named none: search the codebase for the feature in the description and pick the repos that would need edits. Include `.` (the root repo) only if root files must change.
-3. **Build the slug** from the description, 2 to 5 hyphenated lowercase words:
-   - Lead with the main area or service (`ticket`).
-   - Shorten long words and keep them readable: recruitment `recrt`, changes `chgs`, notification `notif`, status stays `status`.
-   - "recruitment ticket status changes" gives `ticket-recrt-status-chgs`.
-4. **Plan** (read only): `plan --base <base> --slug <slug> --repos ticket,user`
-5. **Confirm**: show the branch name, the base, each repo with a one-line reason, and any uncommitted files. State that it will be pushed. Wait for the user's OK, and apply any edits by planning again.
-6. **Uncommitted changes**: for each affected repo the user must choose. Never choose for them.
-   - `stash`: stash them (including untracked files), then switch. Not restored automatically.
-   - `carry`: take them onto the new branch.
-   - `worktree`: leave the checkout alone and create the branch in a sibling `<root>-worktrees/` folder.
-   - or drop the repo from `--repos`.
+1. **Repos**: if none were named, run `repos`, search the code for the feature and pick those needing edits (`.` = root, only if root files change). Ask for the task description if missing.
+2. **Slug**: 2 to 5 lowercase words, main area first, long words shortened: "recruitment ticket status changes" → `ticket-recrt-status-chgs`.
+3. **Plan** (read only): `plan --slug <slug> --repos ticket,user`
+4. **Confirm every time**, unless `confirm=never` or the user said not to ask: branch, base, mode, each repo with a short reason, worktree paths, uncommitted files, and that it will be pushed. Apply changes by planning again.
+5. **Uncommitted changes** (branch mode): the user picks per repo, even when not confirming: `--dirty ticket=stash,user=worktree`
+   - `stash`: includes untracked files; not restored automatically.
+   - `carry`: take them to the new branch.
+   - `worktree`: keep the checkout, branch in a worktree.
+   - or drop the repo.
+6. **Create**: same arguments with `create`. All repos are fetched before any branch is created.
+7. **Report** per repo: created, pushed, upstream, previous branch, stash label, worktree path.
 
-   Pass choices as `--dirty ticket=stash,user=worktree`.
-7. **Create**: same arguments with `create`. It branches with `--no-track` and runs `git push -u` to the same-named remote branch.
-8. **Report** per repo: created, pushed, upstream, previous branch, and any stash label or worktree path.
+Worktrees mirror the project layout; submodules not selected stay empty in the root worktree.
 
 ## Exit codes
 
-- `2`: blocked, nothing was changed in any repo. Show the blockers and ask how to proceed.
-- `3`: partly done. Report exactly which repos were created or pushed and each error. Do not delete branches, force push or pop stashes without being asked.
+- `2`: blocked, no branch created. Show blockers and ask.
+- `3`: partly done. Report what was created/pushed and each error. Do not delete branches, force push or pop stashes unasked.
 
 ## Rules
 
-- Do not replace the script with hand-typed `git checkout -b <name> origin/<base>`: that sets the base as upstream, so a later push can land on it.
-- One base per run. For a prod and uat pair, run twice with the same slug and date.
-- If the branch already exists, ask for a different slug. Never overwrite it.
+- Never replace the script with `git checkout -b <name> origin/<base>`: it sets the base as upstream.
+- One base per run. For prod and uat, run twice with the same slug and date.
+- If the branch exists, ask for another slug.
